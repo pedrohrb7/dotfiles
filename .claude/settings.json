@@ -208,7 +208,7 @@
     }
   },
   "timeFormat": "24-hour",
-  "theme": "dark",
+  "theme": "dark-daltonized",
   "switchModelsOnFlag": false,
   "inputNeededNotifEnabled": true,
   "agentPushNotifEnabled": true,
