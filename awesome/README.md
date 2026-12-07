@@ -69,7 +69,9 @@ extraído ele ocupa ~261 MB (o `.tar.gz` tem ~19 MB). Só as configs são versio
 
 1. Baixe `Bibata-Rainbow-Modern.tar.gz` na página de releases:
    <https://github.com/ful1e5/Bibata_Cursor_Rainbow/releases>
-2. Extraia o tema e crie os links das configs:
+2. Extraia o tema e crie os links das configs (o `setup/hardware.sh` já cria todos
+   os links abaixo, ver [setup/README.md](../setup/README.md#links-das-configs); os
+   comandos ficam como referência):
 
 ```sh
 mkdir -p ~/.icons/default ~/.config/gtk-3.0

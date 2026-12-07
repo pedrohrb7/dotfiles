@@ -24,6 +24,10 @@ sudo xbps-install -S conky
 ln -s ~/dotfiles/conky ~/.config/conky
 ```
 
+O `setup/hardware.sh` já cria o link `~/.config/conky` (ver
+[setup/README.md](../setup/README.md#links-das-configs)); o `ln -s` fica como
+referência.
+
 O awesome inicia as duas colunas sozinho (`awesome/config/autostart.lua`, só se
 o binário existir). Cada uma é conferida pelo próprio arquivo (`pgrep -f`), então
 um restart do awesome sobe só a que estiver faltando. Para iniciar na mão:

@@ -2,7 +2,8 @@
 # Prepara uma instalação do Void Linux para estes dotfiles, de acordo com o
 # hardware detectado: drivers de vídeo (Intel, NVIDIA, AMD), microcódigo da
 # CPU, confs do Xorg, controle de brilho (backlight do notebook ou DDC/CI do
-# monitor) e os programas que o awesome e o conky chamam.
+# monitor), os programas que o awesome e o conky chamam e os links das configs
+# na home.
 # Pode rodar quantas vezes quiser: só instala o que falta. Ver setup/README.md.
 #
 # Uso: setup/hardware.sh [-n]
@@ -101,7 +102,9 @@ printf '  Touchpad:   %s\n' "$(has_touchpad && echo sim || echo não)"
 # Pacotes --------------------------------------------------------------------
 
 # Chamados pelo awesome (autostart, widgets, atalhos) e pelo conky.
-PKGS="awesome kitty picom conky jq bluez blueman pamixer pavucontrol rofi flameshot pciutils autorandr"
+# libspa-bluetooth é o plugin Bluetooth do PipeWire: sem ele o bluetoothd não
+# anuncia os perfis de áudio (A2DP/HFP) e caixas e fones falham ao conectar.
+PKGS="awesome kitty picom conky jq bluez blueman libspa-bluetooth pamixer pavucontrol rofi flameshot pciutils autorandr"
 # Ferramentas para conferir a aceleração: glxinfo, vulkaninfo, vainfo.
 PKGS="$PKGS mesa-dri vulkan-loader mesa-demos Vulkan-Tools libva-utils"
 
@@ -208,6 +211,84 @@ if ! has_backlight; then
 		else
 			echo "  nenhum monitor respondeu ao DDC/CI: ative DDC/CI no menu do monitor"
 		fi
+	fi
+fi
+
+# Configs do usuário ---------------------------------------------------------
+
+# Symlink ~/<destino> -> dotfiles/<origem>, criando a pasta de cima. Um link
+# para outro lugar é trocado; uma pasta ou arquivo de verdade vira .bak. Se o
+# .bak já existe, não mexe em nada e falha, para resolver à mão.
+link() {
+	src="$DOTFILES/$1"
+	dest="$HOME/$2"
+	if [ "$(readlink "$dest" 2> /dev/null)" = "$src" ]; then
+		echo "  ok ~/$2"
+		return 0
+	fi
+	if [ ! -e "$src" ]; then
+		echo "  $src não existe no repo" >&2
+		return 1
+	fi
+	if [ -L "$dest" ]; then
+		run rm "$dest" || return 1
+	elif [ -e "$dest" ]; then
+		if [ -e "$dest.bak" ]; then
+			echo "  $dest e $dest.bak já existem: resolva à mão e rode de novo" >&2
+			return 1
+		fi
+		run mv "$dest" "$dest.bak" || return 1
+	fi
+	[ -d "${dest%/*}" ] || run mkdir -p "${dest%/*}" || return 1
+	# -n: se o destino virou link para pasta, falha em vez de criar o link
+	# dentro dela (que é uma pasta deste repo).
+	run ln -sn "$src" "$dest"
+}
+
+# Pares <origem no repo> <destino na home>, um por linha. Ver os READMEs de
+# cada pasta. Sem o autorandr, o "autorandr --change --default default" do
+# awesome não acha o perfil default e o monitor externo fica desligado.
+LINKS="
+autorandr                         .config/autorandr
+awesome                           .config/awesome
+conky                             .config/conky
+kitty                             .config/kitty
+lazydocker                        .config/lazydocker
+lazygit                           .config/lazygit
+picom                             .config/picom
+rofi                              .config/rofi
+terminator                        .config/terminator
+yazi                              .config/yazi
+awesome/gtk-3.0/settings.ini      .config/gtk-3.0/settings.ini
+awesome/gtk-3.0/gtk.css           .config/gtk-3.0/gtk.css
+awesome/icons/default/index.theme .icons/default/index.theme
+awesome/.xinitrc                  .xinitrc
+awesome/.xprofile                 .xprofile
+awesome/.Xresources               .Xresources
+.zshrc                            .zshrc
+.claude/CLAUDE.md                 .claude/CLAUDE.md
+.claude/settings.json             .claude/settings.json
+.claude/agents                    .claude/agents
+.claude/skills                    .claude/skills
+.claude/hooks                     .claude/hooks
+.claude/templates                 .claude/templates
+"
+
+say "Links das configs (~)"
+if [ "$(id -u)" = 0 ]; then
+	echo "  rodando como root: rode de novo como seu usuário para criar os links"
+else
+	# Um link com problema não impede os outros; o script falha no final.
+	LINK_FAILED=0
+	# shellcheck disable=SC2086
+	set -- $LINKS
+	while [ $# -ge 2 ]; do
+		link "$1" "$2" || LINK_FAILED=1
+		shift 2
+	done
+	if [ $LINK_FAILED = 1 ]; then
+		echo "Algum link não foi criado (mensagens acima)." >&2
+		exit 1
 	fi
 fi
 

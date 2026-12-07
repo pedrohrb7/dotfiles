@@ -18,7 +18,7 @@ sessão. Se instalou driver ou microcódigo, reinicie o computador.
 
 | Detectado                   | Ação                                                                 |
 | --------------------------- | -------------------------------------------------------------------- |
-| sempre                      | programas que o awesome e o conky chamam (`pamixer`, `jq`, `blueman`, `rofi`, `flameshot`, `autorandr`...), `mesa-dri`, `vulkan-loader` e as ferramentas de diagnóstico `glxinfo` (`mesa-demos`), `vulkaninfo` (`Vulkan-Tools`) e `vainfo` (`libva-utils`) |
+| sempre                      | programas que o awesome e o conky chamam (`pamixer`, `jq`, `blueman`, `libspa-bluetooth`, `rofi`, `flameshot`, `autorandr`...), `mesa-dri`, `vulkan-loader` e as ferramentas de diagnóstico `glxinfo` (`mesa-demos`), `vulkaninfo` (`Vulkan-Tools`) e `vainfo` (`libva-utils`). O `libspa-bluetooth` é o plugin Bluetooth do PipeWire: sem ele o `bluetoothd` não anuncia os perfis de áudio (A2DP/HFP) e caixas e fones falham ao conectar no `blueman` |
 | GPU Intel                   | `mesa-vulkan-intel` (Vulkan), `intel-media-driver` (VA-API: vídeo por hardware no navegador/mpv), `intel-gpu-tools` (`intel_gpu_top`) |
 | GPU NVIDIA                  | driver (`<série>` e `<série>-libs-32bit`, ver [NVIDIA](#nvidia-prime-offload)) e `xorg_config/10-nvidia-drm-outputclass.conf` em `/etc/X11/xorg.conf.d/`; um `10-optimus-manager.conf` (NVIDIA como principal) vira `.bak` |
 | sem NVIDIA                  | renomeia para `.bak` os confs da NVIDIA que estiverem em `/etc/X11/xorg.conf.d/`: sem a placa, o X não inicia com eles |
@@ -28,9 +28,109 @@ sessão. Se instalou driver ou microcódigo, reinicie o computador.
 | sem backlight (desktop)     | `ddcutil`, carrega o `i2c-dev` e confere se o monitor responde ao DDC/CI |
 | sempre                      | `xorg_config/keyboard.conf` como `/etc/X11/xorg.conf.d/00-keyboard.conf` (layouts `us,br`); um `00-keyboard.conf` diferente que já exista vira `.bak` |
 | touchpad                    | `xorg_config/70-touchpad-settings.conf` (tap para clicar)            |
+| sempre (como usuário)       | links das configs para o repo, a lista `LINKS` do script (ver [Links das configs](#links-das-configs)) |
+
+O passo dos links roda só como o seu usuário (ele cria os links no `$HOME`): com
+`sudo ./hardware.sh` ou como root, o script avisa e pula esse passo. Rode como
+usuário normal, o script pede o `sudo` sozinho quando precisa.
 
 Os pacotes da NVIDIA e o `intel-ucode` vêm dos repositórios nonfree; o script
 instala `void-repo-nonfree` (e o multilib, para o `-libs-32bit`) antes.
+
+## Links das configs
+
+O passo "Links das configs (~)" cria os symlinks da home para este repo. Cada
+um segue a mesma regra:
+
+- já aponta para o repo: mostra `ok ~/<destino>` e não mexe;
+- é um link para outro lugar: troca;
+- é pasta ou arquivo de verdade: vira `<destino>.bak` e o link é criado; se o
+  `.bak` já existe, não mexe em nada e dá erro, para resolver à mão;
+- cria a pasta de cima quando falta.
+
+Um link com problema não impede os outros: o script termina com erro (código 1)
+no final. Como usuário normal; como root o passo é pulado.
+
+| Destino na home | Origem no repo |
+| --------------- | -------------- |
+| `~/.config/{autorandr,awesome,conky,kitty,lazydocker,lazygit,picom,rofi,terminator,yazi}` | pasta de mesmo nome |
+| `~/.config/gtk-3.0/{settings.ini,gtk.css}`, `~/.icons/default/index.theme` | `awesome/gtk-3.0/...`, `awesome/icons/default/index.theme` |
+| `~/.xinitrc`, `~/.xprofile`, `~/.Xresources` | `awesome/` |
+| `~/.zshrc` | `.zshrc` |
+| `~/.claude/{CLAUDE.md,settings.json,agents,skills,hooks,templates}` | `.claude/` (ver [.claude/README.md](../.claude/README.md#setup-symlinks)) |
+
+A lista completa fica em `LINKS`, perto do fim do `setup/hardware.sh`.
+
+## Checklist pós-instalação
+
+Depois de uma instalação nova (e de reiniciar a sessão), confira cada área.
+Cada item diz o que olhar, o comando ou a ação, e o resultado esperado. Os
+detalhes ficam nas seções linkadas.
+
+### Script e links
+
+| O que                  | Como                                                             | Esperado |
+| ---------------------- | ---------------------------------------------------------------- | -------- |
+| Nada faltando          | `~/dotfiles/setup/hardware.sh -n`                                | não lista nada para instalar nem para mudar |
+| Links                  | `~/dotfiles/setup/hardware.sh -n`                                | todos os links da lista (ver [Links das configs](#links-das-configs)) aparecem como `ok ~/...` no passo "Links das configs (~)", sem erro |
+| Links (conferência)    | `ls -l ~/.config ~/.xprofile ~/.xinitrc ~/.Xresources ~/.zshrc`  | apontam para `~/dotfiles/...` |
+
+### GPU e drivers
+
+| O que                  | Como                                                             | Esperado |
+| ---------------------- | ---------------------------------------------------------------- | -------- |
+| Providers (híbrido)    | `xrandr --listproviders`                                         | `modesetting` e `NVIDIA-G0` (só no notebook com NVIDIA; no desktop, só `modesetting`) |
+| OpenGL                 | `glxinfo -B \| grep -E 'renderer\|Accelerated'`                  | renderer da Intel e `Accelerated: yes` |
+| Vulkan                 | `vulkaninfo --summary \| grep deviceName`                         | a GPU esperada listada |
+| VA-API                 | `vainfo \| grep -E 'Driver version\|VAProfileH264'`               | driver `iHD` e perfis H264 |
+| NVIDIA offload         | `__NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia glxinfo -B \| grep renderer` | renderer da NVIDIA (só no híbrido). Ver [NVIDIA](#nvidia-prime-offload) e [Conferir a aceleração](#conferir-a-aceleração) |
+
+### Monitores
+
+Ver [Monitores (autorandr)](#monitores-autorandr).
+
+| O que                  | Como                                                             | Esperado |
+| ---------------------- | ---------------------------------------------------------------- | -------- |
+| Perfil `default`       | `autorandr --change --default default --dry-run`                 | sem `Profile not found` |
+| Plugar o HDMI          | conectar o cabo com a sessão aberta                              | o monitor liga e o layout é aplicado em ~0,5 s |
+| Desplugar o HDMI       | tirar o cabo                                                     | o monitor desliga em ~0,5 s; as janelas dele vão para a primeira tag vazia da tela principal, com uma notificação |
+| Login com o cabo       | encerrar a sessão e entrar com o cabo plugado                    | o layout dos dois monitores já vem aplicado |
+
+### Áudio, brilho e bateria
+
+| O que                  | Como                                                             | Esperado |
+| ---------------------- | ---------------------------------------------------------------- | -------- |
+| PipeWire               | `ls -l $XDG_RUNTIME_DIR/pipewire-0`                              | o socket existe (o awesome inicia o PipeWire quando falta) |
+| Volume                 | `pamixer --get-volume`                                           | imprime um número; as teclas de volume mudam o valor |
+| Brilho                 | teclas de brilho; `brightnessctl -m` (notebook) ou `ddcutil getvcp 10` (desktop) | o valor muda e o widget de brilho da barra acompanha. Desktop: ver [Brilho do monitor](#brilho-do-monitor-ddcci) |
+| Bateria (notebook)     | `Super+Shift+T`                                                  | notificação com o nível e o estado; a seção de bateria aparece no conky. Desktop: nada aparece |
+
+### Bluetooth
+
+| O que                  | Como                                                             | Esperado |
+| ---------------------- | ---------------------------------------------------------------- | -------- |
+| Perfis de áudio        | `bluetoothctl show \| grep -E 'Audio (Sink\|Source)'`            | UUIDs `Audio Sink` e `Audio Source` listados |
+| Plugin do PipeWire     | `ls /usr/lib/spa-0.2/bluez5`                                     | os módulos do plugin existem (pacote `libspa-bluetooth`) |
+| Caixa ou fone          | parear e conectar no `blueman` (ou `bluetoothctl connect <MAC>`) | conecta e aparece como sink em `wpctl status` |
+
+Se a conexão falhar com `br-connection-unknown` ou
+`br-connection-profile-unavailable`, falta o `libspa-bluetooth`: rode o
+`hardware.sh` de novo e reinicie a sessão (ou o `pipewire` e o `wireplumber`).
+
+### Teclado e touchpad
+
+| O que                  | Como                                                             | Esperado |
+| ---------------------- | ---------------------------------------------------------------- | -------- |
+| Layouts                | `setxkbmap -query \| grep layout`; `Control+Alt+Space`            | `layout: us,br`; o atalho alterna e mostra uma notificação |
+| Touchpad (notebook)    | tocar no touchpad                                                | tap clica (`70-touchpad-settings.conf`) |
+
+### Sessão
+
+| O que                  | Como                                                             | Esperado |
+| ---------------------- | ---------------------------------------------------------------- | -------- |
+| picom                  | `pgrep -x picom`                                                 | imprime um PID |
+| conky                  | `pgrep -fa '^conky -c'`                                          | duas instâncias, `right.conf` e `left.conf` |
+| Nautilus em pastas     | `xdg-mime query default inode/directory`                         | `org.gnome.Nautilus.desktop` |
 
 ## NVIDIA (PRIME offload)
 
@@ -342,16 +442,22 @@ sudo intel_gpu_top                              # uso da iGPU por engine
 
 ## Monitores (autorandr)
 
-`~/.config/autorandr` é um symlink para `~/dotfiles/autorandr`
-(`ln -s ~/dotfiles/autorandr ~/.config/autorandr`). Cada perfil é uma pasta
-com `setup` (o EDID de cada monitor, que identifica a combinação) e `config`
-(modo, posição e monitor principal de cada saída).
+`~/.config/autorandr` é um symlink para `~/dotfiles/autorandr`, criado pelo
+`setup/hardware.sh` (passo "Links das configs (~)", ver [Links das configs](#links-das-configs)). Na mão, é
+`ln -s ~/dotfiles/autorandr ~/.config/autorandr`. Sem o link, o
+`autorandr --change --default default` do awesome falha com `Failed to load
+profile 'default': Profile not found` e o monitor externo (HDMI) fica
+desligado. Cada perfil é uma pasta com `setup` (o EDID de cada monitor, que
+identifica a combinação) e `config` (modo, posição e monitor principal de cada
+saída).
 
 - **Quando roda:** no login (`awesome/config/autostart.lua`) e, ao conectar ou
-  desconectar um monitor, pela regra udev do pacote
-  (`/usr/lib/udev/rules.d/40-monitor-hotplug.rules`), que chama
-  `autorandr --batch --change --default default` na sessão X do usuário. Não
-  depende de systemd.
+  desconectar um monitor, pelo próprio awesome: `awesome/config/screens.lua`
+  escuta o sinal `screen::change` e, 0,5 s depois do último evento, roda
+  `autorandr --change --default default`. Não é a regra udev do pacote
+  (`40-monitor-hotplug.rules`): o driver da NVIDIA não emite evento DRM, então
+  ela nunca dispara na saída HDMI. Ver
+  [awesome/README.md](../awesome/README.md#hotplug). Não depende de systemd.
 - **Combinação sem perfil:** `default` é um symlink para o perfil virtual
   `horizontal`, que liga todos os monitores conectados lado a lado. Depois
   dele, o hook `autorandr/horizontal/postswitch` põe o monitor principal à

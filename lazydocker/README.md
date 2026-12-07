@@ -4,11 +4,12 @@ Catppuccin Mocha theme for lazydocker (`config.yml`), matching `../lazygit`.
 
 ## Install
 
-lazydocker reads `~/.config/lazydocker/config.yml`. Symlink it to this repo:
+lazydocker reads `~/.config/lazydocker/config.yml`. `~/.config/lazydocker` is a symlink to this
+folder, created by `setup/hardware.sh` (see
+[setup/README.md](../setup/README.md#links-das-configs)). By hand:
 
 ```sh
-mkdir -p ~/.config/lazydocker
-ln -sf ~/dotfiles/lazydocker/config.yml ~/.config/lazydocker/config.yml
+ln -s ~/dotfiles/lazydocker ~/.config/lazydocker
 ```
 
 Without this link lazydocker falls back to its default theme, where the

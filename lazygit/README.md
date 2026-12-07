@@ -4,11 +4,12 @@ Catppuccin Mocha theme for lazygit (`config.yml`).
 
 ## Install
 
-lazygit reads `~/.config/lazygit/config.yml`. Symlink it to this repo:
+lazygit reads `~/.config/lazygit/config.yml`. `~/.config/lazygit` is a symlink to this
+folder, created by `setup/hardware.sh` (see
+[setup/README.md](../setup/README.md#links-das-configs)). By hand:
 
 ```sh
-mkdir -p ~/.config/lazygit
-ln -sf ~/dotfiles/lazygit/config.yml ~/.config/lazygit/config.yml
+ln -s ~/dotfiles/lazygit ~/.config/lazygit
 ```
 
 Without this link lazygit falls back to its default theme, where the selected

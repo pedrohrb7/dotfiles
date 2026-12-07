@@ -7,6 +7,9 @@
 ln -s ~/dotfiles/terminator ~/.config/terminator
 ```
 
+O `setup/hardware.sh` cria esse link (e o do `gtk.css`, abaixo); os comandos
+ficam como referência.
+
 ## Abas (`tabs.css`)
 
 O Terminator não tem opção de altura/cor das abas no `config`; o visual vem do
@@ -22,7 +25,7 @@ Ele é carregado pelo CSS de usuário do GTK3, que também está no repo:
 ```
 
 O `@import` é relativo a `~/.config/gtk-3.0`, então resolve para
-`~/.config/terminator/tabs.css` (o symlink desta pasta). Em máquina nova:
+`~/.config/terminator/tabs.css` (o symlink desta pasta). Em máquina nova o `setup/hardware.sh` cria o link; na mão:
 
 ```sh
 ln -s ~/dotfiles/awesome/gtk-3.0/gtk.css ~/.config/gtk-3.0/gtk.css

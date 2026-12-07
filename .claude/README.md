@@ -4,7 +4,7 @@ The design behind the agents and skills (phases, single owner per action, agent 
 
 ## Setup: symlinks
 
-Create these links by hand on each machine, each pointing to the same name in this repo:
+`setup/hardware.sh` creates these links (see [setup/README.md](../setup/README.md#links-das-configs)); the commands below are the manual reference. Each one points to the same name in this repo:
 
 ```sh
 ln -s ~/dotfiles/.claude/CLAUDE.md   ~/.claude/CLAUDE.md
