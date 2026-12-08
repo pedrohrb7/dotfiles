@@ -19,6 +19,7 @@ sessão. Se instalou driver ou microcódigo, reinicie o computador.
 | Detectado                   | Ação                                                                 |
 | --------------------------- | -------------------------------------------------------------------- |
 | sempre                      | programas que o awesome e o conky chamam (`pamixer`, `jq`, `blueman`, `libspa-bluetooth`, `rofi`, `flameshot`, `autorandr`...), `mesa-dri`, `vulkan-loader` e as ferramentas de diagnóstico `glxinfo` (`mesa-demos`), `vulkaninfo` (`Vulkan-Tools`) e `vainfo` (`libva-utils`). O `libspa-bluetooth` é o plugin Bluetooth do PipeWire: sem ele o `bluetoothd` não anuncia os perfis de áudio (A2DP/HFP) e caixas e fones falham ao conectar no `blueman` |
+| tema escuro                 | `gnome-themes-extra` (Adwaita-dark do GTK3), `dconf` e `gsettings-desktop-schemas` (gravam o gsettings), `xdg-desktop-portal` e `xdg-desktop-portal-gtk` (cor do tema para navegadores e Electron), `qt5ct` (Qt5). Ver [Tema escuro](#tema-escuro) |
 | GPU Intel                   | `mesa-vulkan-intel` (Vulkan), `intel-media-driver` (VA-API: vídeo por hardware no navegador/mpv), `intel-gpu-tools` (`intel_gpu_top`) |
 | GPU NVIDIA                  | driver (`<série>` e `<série>-libs-32bit`, ver [NVIDIA](#nvidia-prime-offload)) e `xorg_config/10-nvidia-drm-outputclass.conf` em `/etc/X11/xorg.conf.d/`; um `10-optimus-manager.conf` (NVIDIA como principal) vira `.bak` |
 | sem NVIDIA                  | renomeia para `.bak` os confs da NVIDIA que estiverem em `/etc/X11/xorg.conf.d/`: sem a placa, o X não inicia com eles |
@@ -53,13 +54,39 @@ no final. Como usuário normal; como root o passo é pulado.
 
 | Destino na home | Origem no repo |
 | --------------- | -------------- |
-| `~/.config/{autorandr,awesome,conky,kitty,lazydocker,lazygit,picom,rofi,terminator,yazi}` | pasta de mesmo nome |
+| `~/.config/{autorandr,awesome,conky,kitty,lazydocker,lazygit,picom,qt5ct,rofi,terminator,xdg-desktop-portal,yazi}` | pasta de mesmo nome |
 | `~/.config/gtk-3.0/{settings.ini,gtk.css}`, `~/.icons/default/index.theme` | `awesome/gtk-3.0/...`, `awesome/icons/default/index.theme` |
 | `~/.xinitrc`, `~/.xprofile`, `~/.Xresources` | `awesome/` |
 | `~/.zshrc` | `.zshrc` |
 | `~/.claude/{CLAUDE.md,settings.json,agents,skills,hooks,templates}` | `.claude/` (ver [.claude/README.md](../.claude/README.md#setup-symlinks)) |
 
 A lista completa fica em `LINKS`, perto do fim do `setup/hardware.sh`.
+
+## Tema escuro
+
+O desktop inteiro sai escuro por padrão. Cada família de apps lê o tema de um
+lugar diferente, então são quatro camadas:
+
+| Camada | Apps | Onde |
+| ------ | ---- | ---- |
+| GTK 3 | Thunar, blueman, pavucontrol | `awesome/gtk-3.0/settings.ini`: `gtk-theme-name=Adwaita-dark` (pacote `gnome-themes-extra`) e `gtk-application-prefer-dark-theme=true`. `Adwaita:Dark` é a sintaxe da variável `GTK_THEME`, não vale no `settings.ini` |
+| GTK 4 / libadwaita | Nautilus | gsettings `org.gnome.desktop.interface color-scheme` = `prefer-dark`. Não há `gtk-4.0/settings.ini` de propósito: o libadwaita ignora `gtk-application-prefer-dark-theme` e avisa |
+| Portal | Vivaldi, Firefox, Helium, apps Electron (AppImages), `prefers-color-scheme` dos sites | `xdg-desktop-portal/portals.conf` (`[preferred] default=gtk`): o awesome não define `XDG_CURRENT_DESKTOP`, então sem ele nenhum backend é escolhido. O portal gtk lê o `color-scheme` do gsettings; é ativado por D-Bus (o `.xprofile` já roda `dbus-update-activation-environment DISPLAY XAUTHORITY`) |
+| Qt 5 | VLC | `qt5ct/qt5ct.conf` (Fusion, paleta `/usr/share/qt5ct/colors/darker.conf`, ícones Adwaita) e `QT_QPA_PLATFORMTHEME=qt5ct` no `awesome/.xprofile` (LightDM) e no `awesome/.xinitrc` (`startx`) |
+
+O passo "Tema escuro (gsettings)" do `hardware.sh` grava `color-scheme
+prefer-dark` e `gtk-theme Adwaita-dark` (o `dconf` guarda em
+`~/.config/dconf/user`). É idempotente: se já está certo, mostra `ok`. Pula
+como root e sem `DBUS_SESSION_BUS_ADDRESS` ou `gsettings`, porque sem o bus da
+sessão o gsettings usa um backend em memória e não salva nada: rode o script
+dentro da sessão do awesome (num terminal aberto nela). Um link que falhou
+antes não impede esse passo; o script ainda sai com erro no final.
+
+Limites:
+
+- Qt 6 não é coberto (precisaria do `qt6ct`).
+- Apps já abertos precisam ser reabertos; a variável `QT_QPA_PLATFORMTHEME` só
+  vale em uma sessão nova.
 
 ## Checklist pós-instalação
 
@@ -104,6 +131,19 @@ Ver [Monitores (autorandr)](#monitores-autorandr).
 | Volume                 | `pamixer --get-volume`                                           | imprime um número; as teclas de volume mudam o valor |
 | Brilho                 | teclas de brilho; `brightnessctl -m` (notebook) ou `ddcutil getvcp 10` (desktop) | o valor muda e o widget de brilho da barra acompanha. Desktop: ver [Brilho do monitor](#brilho-do-monitor-ddcci) |
 | Bateria (notebook)     | `Super+Shift+T`                                                  | notificação com o nível e o estado; a seção de bateria aparece no conky. Desktop: nada aparece |
+
+### Tema escuro
+
+Ver [Tema escuro](#tema-escuro). Rode dentro da sessão do awesome.
+
+| O que                  | Como                                                             | Esperado |
+| ---------------------- | ---------------------------------------------------------------- | -------- |
+| Esquema de cor         | `gsettings get org.gnome.desktop.interface color-scheme`         | `'prefer-dark'` |
+| Tema GTK               | `gsettings get org.gnome.desktop.interface gtk-theme`            | `'Adwaita-dark'` |
+| GTK 3                  | `grep gtk-theme-name ~/.config/gtk-3.0/settings.ini`             | `gtk-theme-name=Adwaita-dark` |
+| Qt 5                   | `echo $QT_QPA_PLATFORMTHEME`                                     | `qt5ct` (em terminal aberto depois do login) |
+| Portal                 | `busctl --user call org.freedesktop.portal.Desktop /org/freedesktop/portal/desktop org.freedesktop.portal.Settings ReadOne ss org.freedesktop.appearance color-scheme` | `v u 1` (1 = escuro) |
+| Visual                 | abrir Nautilus, Thunar, VLC e um site com modo escuro            | todos abrem escuros |
 
 ### Bluetooth
 

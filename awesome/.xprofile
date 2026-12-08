@@ -13,6 +13,9 @@
   export GNOME_KEYRING_PID
   export GNOME_KEYRING_CONTROL
 
+  # Apps Qt5 (VLC) com o tema escuro de ~/.config/qt5ct
+  export QT_QPA_PLATFORMTHEME=qt5ct
+
   # Serviços ativados pelo D-Bus (gvfsd-sftp, xdg-desktop-portal) herdam o agente SSH e o display
   dbus-update-activation-environment DISPLAY XAUTHORITY SSH_AUTH_SOCK
 

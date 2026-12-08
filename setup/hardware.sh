@@ -107,6 +107,10 @@ printf '  Touchpad:   %s\n' "$(has_touchpad && echo sim || echo não)"
 PKGS="awesome kitty picom conky jq bluez blueman libspa-bluetooth pamixer pavucontrol rofi flameshot pciutils autorandr"
 # Ferramentas para conferir a aceleração: glxinfo, vulkaninfo, vainfo.
 PKGS="$PKGS mesa-dri vulkan-loader mesa-demos Vulkan-Tools libva-utils"
+# Tema escuro (ver "Tema escuro" abaixo): Adwaita-dark do GTK3, gsettings
+# gravado pelo dconf (sem ele nada é salvo), portal gtk para navegadores e
+# Electron, qt5ct para os apps Qt5 (VLC).
+PKGS="$PKGS gnome-themes-extra dconf gsettings-desktop-schemas xdg-desktop-portal xdg-desktop-portal-gtk qt5ct"
 
 # Intel: Vulkan (ANV), VA-API (iHD, Broadwell em diante) e intel_gpu_top.
 # O driver do Xorg fica o modesetting embutido: o xf86-video-intel é legado.
@@ -259,6 +263,8 @@ picom                             .config/picom
 rofi                              .config/rofi
 terminator                        .config/terminator
 yazi                              .config/yazi
+qt5ct                             .config/qt5ct
+xdg-desktop-portal                .config/xdg-desktop-portal
 awesome/gtk-3.0/settings.ini      .config/gtk-3.0/settings.ini
 awesome/gtk-3.0/gtk.css           .config/gtk-3.0/gtk.css
 awesome/icons/default/index.theme .icons/default/index.theme
@@ -286,10 +292,35 @@ else
 		link "$1" "$2" || LINK_FAILED=1
 		shift 2
 	done
-	if [ $LINK_FAILED = 1 ]; then
-		echo "Algum link não foi criado (mensagens acima)." >&2
-		exit 1
+fi
+
+# Tema escuro ----------------------------------------------------------------
+
+# GTK4/libadwaita (Nautilus) e o portal gtk (navegadores, Electron, o
+# prefers-color-scheme dos sites) leem o tema do gsettings, que o dconf grava em
+# ~/.config/dconf/user. O GTK3 lê o settings.ini (link acima) e o Qt5 o qt5ct.
+# Sem o bus da sessão o gsettings usa um backend em memória e não salva nada.
+dark_setting() {
+	if [ "$(gsettings get org.gnome.desktop.interface "$1" 2> /dev/null)" = "'$2'" ]; then
+		echo "  ok $1 = $2"
+	else
+		run gsettings set org.gnome.desktop.interface "$1" "$2"
 	fi
+}
+
+say "Tema escuro (gsettings)"
+if [ "$(id -u)" = 0 ]; then
+	echo "  rodando como root: rode de novo como seu usuário para gravar o tema"
+elif [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] || ! command -v gsettings > /dev/null; then
+	echo "  sem o bus D-Bus da sessão ou sem gsettings: rode de novo dentro da sessão do awesome"
+else
+	dark_setting color-scheme prefer-dark
+	dark_setting gtk-theme Adwaita-dark
+fi
+
+if [ "${LINK_FAILED:-0}" = 1 ]; then
+	echo "Algum link não foi criado (mensagens acima)." >&2
+	exit 1
 fi
 
 say "Pronto. Reinicie a sessão (ou o computador, se instalou driver ou microcódigo)."

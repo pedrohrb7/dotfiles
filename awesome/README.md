@@ -21,11 +21,11 @@ config/
   screens.lua                -- hotplug de monitor: roda o autorandr ao conectar/desconectar e leva as janelas do monitor que saiu para a primeira tag vazia da tela principal
   autostart.lua              -- layout de monitores (autorandr, ver ../setup/README.md), pipewire (se o socket não existe)/picom/conky (ver ../conky/README.md), Nautilus como app padrão de pastas (inode/directory no ~/.config/mimeapps.list, senão o mimeinfo.cache do sistema escolhe o kitty e abre um terminal)
   styles/                    -- paleta de cores compartilhada
-.xinitrc                    -- carrega .Xresources, exporta XCURSOR_* e inicia o awesome
-.xprofile                   -- lido pelo LightDM antes do awesome: bus D-Bus da sessão, gnome-keyring, picom, slstatus (link em ~/.xprofile)
+.xinitrc                    -- carrega .Xresources, exporta XCURSOR_* e QT_QPA_PLATFORMTHEME=qt5ct (tema escuro do Qt5) e inicia o awesome
+.xprofile                   -- lido pelo LightDM antes do awesome: bus D-Bus da sessão, gnome-keyring, picom, slstatus, `QT_QPA_PLATFORMTHEME=qt5ct` (tema escuro do Qt5) (link em ~/.xprofile)
 .Xresources                 -- tema e tamanho do cursor (Xcursor.*)
 icons/default/index.theme   -- tema de cursor padrão do X11 (link em ~/.icons/default/)
-gtk-3.0/settings.ini        -- tema de cursor dos apps GTK (link em ~/.config/gtk-3.0/)
+gtk-3.0/settings.ini        -- tema de cursor e tema escuro (Adwaita-dark) dos apps GTK 3 (link em ~/.config/gtk-3.0/)
 ```
 
 ## Layout do teclado (us/br)
@@ -92,12 +92,15 @@ ln -s ~/dotfiles/awesome/gtk-3.0/settings.ini      ~/.config/gtk-3.0/settings.in
 | Arquivo                     | Quem lê                               |
 | --------------------------- | ------------------------------------- |
 | `.Xresources`               | X11/Xlib (`Xcursor.theme`, `Xcursor.size`), via `xrdb -merge` no `.xinitrc` |
-| `.xinitrc`                  | `XCURSOR_THEME`/`XCURSOR_SIZE` para apps que leem variáveis de ambiente |
+| `.xinitrc`                  | `XCURSOR_THEME`/`XCURSOR_SIZE` para apps que leem variáveis de ambiente; `QT_QPA_PLATFORMTHEME=qt5ct` (tema escuro do Qt5, o `.xprofile` faz o mesmo no LightDM) |
 | `icons/default/index.theme` | tema "default" do libXcursor (fallback de qualquer app X11) |
-| `gtk-3.0/settings.ini`      | apps GTK 3                            |
+| `gtk-3.0/settings.ini`      | apps GTK 3 (cursor e `gtk-theme-name=Adwaita-dark` com `gtk-application-prefer-dark-theme=true`) |
 | `rc.lua`                    | `root.cursor("left_ptr")`: cursor no fundo da tela (sem ele aparece um "X") |
 
-Para trocar o tema ou o tamanho, altere o nome/número **nos quatro primeiros
+O tema escuro do resto do desktop (GTK 4, navegadores, Qt5) está em
+[setup/README.md](../setup/README.md#tema-escuro).
+
+Para trocar o tema ou o tamanho do cursor, altere o nome/número **nos quatro primeiros
 arquivos**. Para aplicar o `.Xresources` sem reiniciar o X, rode
 `xrdb -merge ~/.Xresources`.
 
@@ -147,6 +150,57 @@ na barra lateral de ambos.
 Servidor com IPv6 quebrado (ex.: `ftp.gnu.org` na porta 21) faz o gvfs esperar o
 timeout de TCP do IPv6 (~2 min) antes de tentar o IPv4. Isso é do servidor, não da
 sessão: `curl -4`/`curl -6 ftp://host/` mostra a diferença.
+
+## Keyring no login (navegador sem pedir senha)
+
+O Vivaldi e os outros navegadores baseados em Chromium guardam senhas e a chave dos
+cookies no keyring do sistema, via libsecret e `gnome-keyring` (o daemon sobe por
+ativação D-Bus). Numa instalação enxuta de Void + awesome, o primeiro start do
+navegador pede para **criar uma senha** para um keyring novo.
+
+A causa é o PAM: o `/etc/pam.d/lightdm` não tem o `pam_gnome_keyring.so` (setups
+GNOME/XFCE costumam ter). Sem ele, nenhum keyring `login` é criado nem destravado no
+login, e `~/.local/share/keyrings/` fica vazio. O módulo vem no pacote
+`gnome-keyring`, em `/usr/lib/security/pam_gnome_keyring.so`.
+
+### Instalar em uma máquina nova
+
+1. Confirme os pacotes `gnome-keyring` e `libsecret` e o serviço `lightdm` ativo
+   (`/etc/sv/lightdm`).
+2. Adicione o módulo ao PAM do LightDM:
+
+```sh
+sudo sed -i '/^auth *required pam_unix.so/a -auth optional pam_gnome_keyring.so' /etc/pam.d/lightdm
+sudo sed -i '/^session *optional pam_limits.so/a -session optional pam_gnome_keyring.so auto_start' /etc/pam.d/lightdm
+```
+
+   Isso insere `-auth ... pam_gnome_keyring.so` logo depois da linha
+   `auth required pam_unix.so` e `-session ... pam_gnome_keyring.so auto_start` logo
+   depois de `session optional pam_limits.so`. O `-` no início faz o PAM ignorar a
+   linha em silêncio se o módulo não existir.
+3. Se o navegador já mostrou o pedido de senha, **cancele**. Não crie o keyring na
+   mão: ele ficaria com uma senha diferente da do login.
+4. Faça logout e entre de novo digitando a senha no LightDM. O keyring `login` é
+   criado com a senha do usuário e destravado automaticamente.
+
+### Conferir
+
+```
+ls ~/.local/share/keyrings    # deve listar login.keyring
+```
+
+Depois disso o navegador abre sem pedir nada.
+
+### Limitações
+
+- Só funciona com login por senha. Com autologin do LightDM o PAM não tem senha para
+  destravar o keyring.
+- `passwd` não muda a senha do keyring. Troque também no seahorse, senão o keyring
+  deixa de destravar sozinho.
+- Se o keyring já foi criado com outra senha, apague `~/.local/share/keyrings/login.keyring`
+  antes de relogar (os segredos salvos nele vão junto).
+- Alternativa não recomendada: abrir o navegador com `--password-store=basic`, que
+  guarda os segredos sem proteção de keyring.
 
 ## Monitor conectado/desconectado
 
