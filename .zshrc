@@ -92,6 +92,11 @@ fi
 . ~/.cargo/env
 
 ########################################
+# Laravel Rust settings (load)
+########################################
+. ~/.config/laravel-cli/env.sh
+
+########################################
 # General shortcuts
 ########################################
 alias ldocker='lazydocker'
@@ -250,3 +255,5 @@ function sdkman_auto_env() {
 		sdk env install
 	fi
 }
+
+. "$HOME/.config/laravel-cli/env.sh"
