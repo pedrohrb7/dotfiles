@@ -92,9 +92,9 @@ fi
 . ~/.cargo/env
 
 ########################################
-# Laravel Rust settings (load)
+# Laravel settings (load)
 ########################################
-. ~/.config/laravel-cli/env.sh
+. "$HOME/.config/laravel-cli/env.sh"
 
 ########################################
 # General shortcuts
@@ -256,4 +256,3 @@ function sdkman_auto_env() {
 	fi
 }
 
-. "$HOME/.config/laravel-cli/env.sh"
